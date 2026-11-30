@@ -1,7 +1,7 @@
 """
 Fase 4, puntos 2 y 3 — Aplica la corrección del target y mide la predicción prerregistrada.
 
-Mide los TRES pasos que fija el prerregistro (ver CLAUDE.md, "Descomposición de la
+Mide los TRES pasos que fija el prerregistro (ver el prerregistro del commit 6958efb, "Descomposición de la
 predicción prerregistrada"), en val y por subgrupo del top 10%:
   (1) modelo viejo / etiqueta vieja
   (2) modelo viejo / etiqueta nueva  -> mismo ranking y mismo corte, solo cambia la

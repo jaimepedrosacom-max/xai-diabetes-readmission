@@ -16,3 +16,6 @@ env/
 
 # Enunciado de la asignatura (material del profesor, no se versiona)
 _2026__XAI__Final_Project.pdf
+
+# Notas de trabajo locales: no se versionan
+CLAUDE.md

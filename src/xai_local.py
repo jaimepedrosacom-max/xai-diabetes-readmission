@@ -110,7 +110,7 @@ GROUP_DESC = {
 # Advertencia que acompaña siempre a la figura de pares: la fila de arriba sale de un
 # grupo donde los códigos de destino señalados por la auditoría son mayoritarios, así
 # que no demuestra que el modelo capte riesgo clínico que la regla simple no ve.
-# La cifra está medida en Fase 3d (val) y recogida en CLAUDE.md.
+# La cifra está medida en Fase 3d (val) y recogida en el commit `154b276`.
 PAIR_CAVEAT = ("Aviso: en el grupo de la fila superior (top 10% con number_inpatient=0, "
                "n=440) el 69,3% tiene destino 22/5, frente al 10,6% del resto del top 10%\n"
                "y el 3,2% de todo val. La contribución #1 de esos dos casos es esa "

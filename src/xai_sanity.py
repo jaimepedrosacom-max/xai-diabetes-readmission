@@ -1,7 +1,7 @@
 """
 Fase 3b — Sanity checks de las explicaciones, sobre el modelo ACTUAL (el "antes").
 
-Los criterios se fijaron ANTES de ver resultados (ver CLAUDE.md) y no se tocan. Están
+Los criterios se fijaron ANTES de ver resultados (ver el commit `dd819af`) y no se tocan. Están
 aquí como constantes para que el veredicto salga de la regla, no de una lectura.
 
   1) Aleatorización de etiquetas ("data randomization test" de Adebayo et al., 2018,

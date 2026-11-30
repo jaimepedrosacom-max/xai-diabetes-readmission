@@ -1,7 +1,7 @@
 """
 Fase 5C, paso 1 — Espacio de acciones, distancia a la frontera y escalones de relajación.
 
-Prerregistro: el bloque "Prerregistro de la Fase 5C" de CLAUDE.md, commiteado en `e047c06`
+Prerregistro: el bloque "Prerregistro de la Fase 5C" , commiteado en `e047c06`
 ANTES de este script.
 
 POR QUÉ ESTA FASE: el profesor objetó, con razón, que en teoría un contrafactual siempre

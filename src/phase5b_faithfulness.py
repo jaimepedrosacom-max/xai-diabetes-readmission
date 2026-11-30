@@ -1,7 +1,7 @@
 """
 Fase 5B, paso 2 — Fidelidad: permutation importance frente a SHAP en el entregable.
 
-Prerregistro en CLAUDE.md, commit `7033dbc`. La lista de variables interpretables NO se
+Prerregistro en el commit `7033dbc`. La lista de variables interpretables NO se
 calcula aquí: se LEE de `reports/phase5b_interpretable_set.csv`, que fijó y commiteó el
 paso 1 (`src/phase5b_probes.py`, commit `4663ce7`) antes de que existiera este código.
 

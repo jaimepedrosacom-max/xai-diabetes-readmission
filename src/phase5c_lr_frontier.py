@@ -1,7 +1,7 @@
 """
 Fase 5C, secundaria — La frontera de la regresión logística, por el camino EXACTO.
 
-Prerregistro: el bloque de la Fase 5C en CLAUDE.md, commiteado en `e047c06`, sección
+Prerregistro: el bloque de la Fase 5C, commiteado en `e047c06`, sección
 "SECUNDARIO Y DESCRIPTIVO". **Descriptiva, SIN veredicto.**
 
 POR QUÉ: responde al profesor en su propio terreno. Con un modelo interpretable por diseño la

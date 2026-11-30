@@ -1,7 +1,7 @@
 """
 Fase 5B, paso 1 — Sondas de ruido sobre el ENTREGABLE: fija el conjunto interpretable.
 
-Prerregistro en CLAUDE.md, commit `7033dbc`, escrito ANTES de este script.
+Prerregistro en el commit `7033dbc`, escrito ANTES de este script.
 
 POR QUÉ ESTE PASO VA SOLO, EN SU PROPIO SCRIPT Y SU PROPIO COMMIT: la lista de variables
 interpretables tiene que quedar FIJADA y commiteada antes de calcular ninguna permutation

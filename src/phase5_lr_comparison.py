@@ -3,7 +3,7 @@ Fase 5A — el entregable (LightGBM corregido SIN `payer_code`) frente a una reg
 logística. Lo pide el profesor: si LightGBM es claramente superior, eso apunta a no
 linealidad en los datos.
 
-Prerregistro en CLAUDE.md, commit `ed90e82`, escrito ANTES de este script.
+Prerregistro en el commit `ed90e82`, escrito ANTES de este script.
 
 DOS ETAPAS, en commits distintos y con una sola orden de entrada (`--stage`):
 
@@ -208,7 +208,7 @@ def stage_val() -> None:
 
     # --- 4. Guardarraíl NUEVO de la LR, para anotarlo -----------------------------
     val_pr = float(grid.loc[grid["elegido"], "val_pr_auc"].iloc[0])
-    print(f"\nGuardarraíl NUEVO de la LR (ANÓTALO en el script y en CLAUDE.md): "
+    print(f"\nGuardarraíl NUEVO de la LR (ANÓTALO en el script y en el prerregistro): "
           f"LR_C = {best_c:g}, LR_VAL_PR_AUC = {val_pr:.4f}, LR_N_COLS = {n_cols}")
     if LR_C is not None:
         assert best_c == LR_C and round(val_pr, 4) == LR_VAL_PR_AUC and n_cols == LR_N_COLS
@@ -305,7 +305,7 @@ def bootstrap_paired(p_ent: np.ndarray, p_lr: np.ndarray, y: np.ndarray,
 
 
 def verdict(delta: float, lo: float, hi: float) -> tuple:
-    """Veredicto prerregistrado, en el orden fijado en CLAUDE.md (commit ed90e82).
+    """Veredicto prerregistrado, en el orden fijado en el commit ed90e82.
 
     Delta = PR-AUC(entregable) - PR-AUC(LR). Las condiciones se evalúan en este orden y
     NO se tocan tras ver el resultado:

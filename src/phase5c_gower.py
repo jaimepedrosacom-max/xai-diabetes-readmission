@@ -1,7 +1,7 @@
 """
 Fase 5C, paso 2 — Vecino más cercano al otro lado de la frontera, con distancia de Gower.
 
-Prerregistro: el bloque de la Fase 5C en CLAUDE.md, commiteado en `e047c06`, punto (d).
+Prerregistro: el bloque de la Fase 5C, commiteado en `e047c06`, punto (d).
 
 PARA QUÉ: el profesor objetó que la frontera del modelo tiene que estar DENTRO de los datos.
 Esto lo confirma, y sobre todo mide DE QUÉ ESTÁ HECHA la distancia hasta ella. Val para los

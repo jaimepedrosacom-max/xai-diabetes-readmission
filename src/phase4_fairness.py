@@ -1,5 +1,5 @@
 """
-Fase 4, punto 5 — Análisis de equidad, con el prerregistro de CLAUDE.md.
+Fase 4, punto 5 — Análisis de equidad, con el prerregistro del commit e030ecc.
 
 Cuatro análisis, todos con la ETIQUETA CORREGIDA y sobre el MODELO CORREGIDO (el
 entregable). El modelo viejo aparece solo como columna descriptiva, sin veredictos.

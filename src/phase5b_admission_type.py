@@ -1,7 +1,7 @@
 """
 Fase 5B, adenda — medición DESCRIPTIVA de `admission_type_id`.
 
-Prerregistro: la adenda de CLAUDE.md, commiteada en `4663ce7` ANTES de esta medición.
+Prerregistro: la adenda commiteada en `4663ce7` ANTES de esta medición.
 Va en un script APARTE de la PI, como fija la adenda.
 
 POR QUÉ: `admission_type_id` entró en el conjunto interpretable del entregable en el

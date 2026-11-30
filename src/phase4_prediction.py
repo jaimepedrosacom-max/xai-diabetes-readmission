@@ -12,7 +12,7 @@ La hipótesis es que, al corregir el target, la precisión caerá MÁS en A que 
 (delta_A > delta_B). Aquí SOLO se mide el "antes": este script no reetiqueta nada.
 
 Se reporta además la BRECHA precision_A - precision_B, que es la cantidad que contrasta
-la hipótesis de verdad (ver el prerregistro en CLAUDE.md): la pregunta es si la ventaja
+la hipótesis de verdad (ver el prerregistro en el commit 6958efb): la pregunta es si la ventaja
 del modelo en A se sostiene con la etiqueta limpia. Este es el paso (1) de los tres del
 prerregistro (modelo viejo / etiqueta vieja); los pasos (2) y (3) se miden al aplicar la
 corrección, y no se tocan aquí.

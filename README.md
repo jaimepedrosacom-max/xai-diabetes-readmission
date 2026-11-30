@@ -8,9 +8,8 @@ alta? **Stakeholder:** un gestor de calidad hospitalaria que decide a qué pacie
 seguimiento post-alta con un presupuesto limitado (top 5/10/20% de riesgo).
 
 Este README explica **qué hay, cómo instalarlo, en qué orden ejecutarlo y qué produce
-cada script**. El razonamiento de cada decisión, los prerregistros y las justificaciones
-metodológicas están en [`CLAUDE.md`](CLAUDE.md), que es el cuaderno de trabajo del
-proyecto; aquí solo se resume en una línea y se remite allí.
+cada script**. Los prerregistros de cada fase se commitearon antes de medir, y la sección 8 los lista
+con su commit. El razonamiento de cada decisión está en los docstrings de `src/` y en el informe.
 
 ---
 
@@ -251,7 +250,7 @@ Entre las consultas, de test **solo** se aplicó la regla de reetiquetado y se r
 conteo de filas cambiadas, que es descripción del dataset. Ninguna decisión de modelo, de
 features ni de umbral ha salido de test en ningún momento, tampoco en la 5A: el
 entregable no se ha cambiado al ver el resultado. Nada cambió después de ver ninguna de
-las tres cifras. El detalle de las tres decisiones y sus condiciones está en `CLAUDE.md`.
+las tres cifras. El detalle de las tres decisiones y sus condiciones está en los prerregistros de la sección 8.
 
 ---
 
@@ -335,9 +334,24 @@ final-project/
 ├── report/       # esqueleto LaTeX del informe (main.tex, references.bib); el texto lo redacta el autor
 ├── data/raw/     # caché del dataset (no versionado)
 ├── requirements.txt
-├── CLAUDE.md     # cuaderno de trabajo: decisiones, prerregistros y justificaciones
 └── README.md     # este fichero
 ```
 
 Las dos figuras de calibración (`reports/figures/calibration_logreg*.png`) no tienen PDF: se generan
 con scripts que predicen sobre test, y no se relanzan para no repetir la consulta.
+
+## 8. Prerregistros
+
+Los criterios de cada fase se commitearon antes de medir las cifras que validan. El texto exacto
+de cada prerregistro está en su commit, y se puede leer con `git show <hash>`.
+
+| commit | qué fija |
+|---|---|
+| `6958efb` | Fase 4: corrección del target, predicción de la brecha A − B y descomposición etiqueta/modelo |
+| `e030ecc` | Fase 4, punto 5: alcance, control de comparaciones y efecto distributivo de la equidad |
+| `0fe8d4b` | Fase 4: ablación de `payer_code` y consulta única a test |
+| `13066f1` | Fase 4: cierre del modelo entregable y de la consulta a test |
+| `ed90e82` | Fase 5A: comparación del entregable con una regresión logística |
+| `7033dbc` | Fase 5B: fidelidad de SHAP frente a la permutation importance |
+| `4663ce7` | Fase 5B: lista interpretable y adenda sobre `admission_type_id`, fijadas antes de medir la PI |
+| `e047c06` | Fase 5C: distancia a la frontera de los contrafactuales |
