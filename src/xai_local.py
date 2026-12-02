@@ -126,6 +126,47 @@ PAIR_ROWS = [("top 10% del modelo, sin ingresos previos",
               "modelo_bajo_con_ingresos_reingresa",
               "modelo_bajo_con_ingresos_no_reingresa")]
 
+# Textos de las figuras por idioma. El español es el texto de siempre (las figuras en
+# español del notebook no cambian); el inglés es la versión para la memoria. Solo cambia
+# el texto: ningún valor, ninguna etiqueta de CSV ni ningún cálculo.
+FIG_TXT = {
+    "es": {
+        "suffix": "", "rest": "resto ({n} variables)", "xlabel": "contribución SHAP (log-odds)",
+        "yes": "sí", "no": "no",
+        "waterfall_title": ("{caso} — encuentro {enc}\n"
+                            "p = {p:.4f} | log-odds {lo:.3f} = base {base:.3f} + contribuciones | "
+                            "reingresó en <30 d: {rein}"),
+        "no_interp": "{mark} no supera las sondas de ruido (Fase 3b): no se interpreta",
+        "contam": "\n{mark} destino 22/5: contribución señalada por la auditoría de fuga",
+        "pair_row_titles": [PAIR_ROWS[0][0], PAIR_ROWS[1][0]],
+        "pair_title": "{caso}\np = {p:.4f} | reingresó: {rein}",
+        "pair_suptitle": "Pares contrastivos: mismo perfil para la regla simple, resultado distinto",
+        "pair_footer": ("{m1} no supera las sondas de ruido (Fase 3b): no se interpreta"
+                        "   |   {m2} destino 22/5 (auditoría de fuga)"),
+        "caveat": PAIR_CAVEAT,
+    },
+    "en": {
+        "suffix": "_en", "rest": "rest ({n} variables)", "xlabel": "SHAP contribution (log-odds)",
+        "yes": "yes", "no": "no",
+        "waterfall_title": ("{caso} — encounter {enc}\n"
+                            "p = {p:.4f} | log-odds {lo:.3f} = base {base:.3f} + contributions | "
+                            "readmitted in <30 d: {rein}"),
+        "no_interp": "{mark} not supported by the noise probes (Phase 3b): not interpreted",
+        "contam": "\n{mark} destination 22/5: contribution flagged by the leakage audit",
+        "pair_row_titles": ["top 10% of the model, no prior admissions",
+                            "below the model's median, with prior admissions"],
+        "pair_title": "{caso}\np = {p:.4f} | readmitted: {rein}",
+        "pair_suptitle": "Contrastive pairs: same profile for the simple rule, different outcome",
+        "pair_footer": ("{m1} not supported by the noise probes (Phase 3b): not interpreted"
+                        "   |   {m2} destination 22/5 (leakage audit)"),
+        "caveat": ("Warning: in the top row group (top 10% with number_inpatient=0, n=440) 69.3% "
+                   "have destination 22/5, against 10.6% of the rest of the top 10%\n"
+                   "and 3.2% of all of validation. The #1 contribution of those two cases is that "
+                   "contaminated variable, so the row does not show a clinical advantage over the "
+                   "simple rule."),
+    },
+}
+
 
 # ---------------------------------------------------------------------------
 # Lecturas de fases anteriores (nada se recalcula aquí)
@@ -285,7 +326,7 @@ def attribution_vs_sensitivity(booster, L: pd.DataFrame, contrib: pd.DataFrame,
 # ---------------------------------------------------------------------------
 # Figuras
 # ---------------------------------------------------------------------------
-def _bars(ax, sub: pd.DataFrame, rest: float, n_rest: int):
+def _bars(ax, sub: pd.DataFrame, rest: float, n_rest: int, lang: str = "es"):
     """Barras horizontales de contribución, de mayor a menor |SHAP| de arriba abajo."""
     labels, vals = [], []
     for r in sub.itertuples():
@@ -295,7 +336,7 @@ def _bars(ax, sub: pd.DataFrame, rest: float, n_rest: int):
         labels.append(f"{r.variable}{mark} = {r.valor}")
         vals.append(r.shap_logodds)
     if n_rest:
-        labels.append(f"resto ({n_rest} variables)")
+        labels.append(FIG_TXT[lang]["rest"].format(n=n_rest))
         vals.append(rest)
     y = np.arange(len(vals))[::-1]
     ax.barh(y, vals, color=[UP if v > 0 else DOWN for v in vals], height=0.68)
@@ -318,52 +359,51 @@ def _split_top(case_rows: pd.DataFrame, n: int):
     return top, float(rest["shap_logodds"].sum()), len(rest)
 
 
-def plot_waterfall(case_rows: pd.DataFrame, n: int = TOP_N_FIG):
+def plot_waterfall(case_rows: pd.DataFrame, n: int = TOP_N_FIG, lang: str = "es"):
     """Un waterfall por caso, en log-odds, con la probabilidad en el título."""
     first = case_rows.iloc[0]
     top, rest, n_rest = _split_top(case_rows, n)
     fig, ax = plt.subplots(figsize=(8.2, 0.33 * (len(top) + 1) + 1.9), facecolor=XS.SURFACE)
-    _bars(ax, top, rest, n_rest)
-    ax.set_xlabel("contribución SHAP (log-odds)", color=E.MUTED, fontsize=9)
-    reingreso = "sí" if first["reingresa"] else "no"
-    ax.set_title(f"{first['caso']} — encuentro {first['encounter_id']}\n"
-                 f"p = {first['prob']:.4f} | log-odds {first['log_odds']:.3f} "
-                 f"= base {first['base']:.3f} + contribuciones | "
-                 f"reingresó en <30 d: {reingreso}",
+    T = FIG_TXT[lang]
+    _bars(ax, top, rest, n_rest, lang)
+    ax.set_xlabel(T["xlabel"], color=E.MUTED, fontsize=9)
+    reingreso = T["yes"] if first["reingresa"] else T["no"]
+    ax.set_title(T["waterfall_title"].format(caso=first["caso"], enc=first["encounter_id"],
+                                             p=first["prob"], lo=first["log_odds"],
+                                             base=first["base"], rein=reingreso),
                  loc="left", color=E.INK, fontsize=10.5)
-    nota = f"{MARK_NO_INTERP} no supera las sondas de ruido (Fase 3b): no se interpreta"
+    nota = T["no_interp"].format(mark=MARK_NO_INTERP)
     if bool(first["destino_contaminado"]):
-        nota += f"\n{MARK_CONTAM} destino 22/5: contribución señalada por la auditoría de fuga"
+        nota += T["contam"].format(mark=MARK_CONTAM)
     ax.text(0, -0.085, nota, transform=ax.transAxes, va="top", color=E.MUTED, fontsize=7.5)
-    return XS._save(fig, f"shap_local_{first['caso']}.png")
+    return XS._save(fig, f"shap_local_{first['caso']}{T['suffix']}.png")
 
 
-def plot_contrastive_pairs(contrib: pd.DataFrame, n: int = TOP_N_PAIR_FIG):
+def plot_contrastive_pairs(contrib: pd.DataFrame, n: int = TOP_N_PAIR_FIG, lang: str = "es"):
     """Los dos pares que contrastan al modelo con la regla number_inpatient>0."""
+    T = FIG_TXT[lang]
     fig, axes = plt.subplots(2, 2, figsize=(14.5, 7.6), facecolor=XS.SURFACE)
-    for (titulo, caso_si, caso_no), row_axes in zip(PAIR_ROWS, axes):
+    for k, ((_, caso_si, caso_no), row_axes) in enumerate(zip(PAIR_ROWS, axes)):
         for ax, caso in zip(row_axes, (caso_si, caso_no)):
             rows = contrib[contrib["caso"] == caso]
             top, rest, n_rest = _split_top(rows, n)
-            _bars(ax, top, rest, n_rest)
+            _bars(ax, top, rest, n_rest, lang)
             first = rows.iloc[0]
-            ax.set_title(f"{caso}\np = {first['prob']:.4f} | "
-                         f"reingresó: {'sí' if first['reingresa'] else 'no'}",
+            ax.set_title(T["pair_title"].format(caso=caso, p=first["prob"],
+                                                rein=T["yes"] if first["reingresa"] else T["no"]),
                          loc="left", color=E.INK, fontsize=9.5)
-        row_axes[0].set_ylabel(titulo, color=E.MUTED, fontsize=9)
+        row_axes[0].set_ylabel(T["pair_row_titles"][k], color=E.MUTED, fontsize=9)
     for ax in axes[-1]:
-        ax.set_xlabel("contribución SHAP (log-odds)", color=E.MUTED, fontsize=9)
-    fig.suptitle("Pares contrastivos: mismo perfil para la regla simple, resultado distinto",
-                 x=0.01, ha="left", color=E.INK, fontsize=12)
+        ax.set_xlabel(T["xlabel"], color=E.MUTED, fontsize=9)
+    fig.suptitle(T["pair_suptitle"], x=0.01, ha="left", color=E.INK, fontsize=12)
     # El pie va anclado FUERA del lienzo (y negativo, va="top"): bbox_inches="tight" lo
     # incluye al guardar y así no puede solaparse con los títulos de los paneles.
     # La advertencia es obligatoria porque esta figura va suelta al anexo: sin ella se
     # lee como si demostrara que el modelo capta riesgo que la regla simple no ve.
     fig.text(0.01, -0.012,
-             f"{MARK_NO_INTERP} no supera las sondas de ruido (Fase 3b): no se interpreta"
-             f"   |   {MARK_CONTAM} destino 22/5 (auditoría de fuga)\n{PAIR_CAVEAT}",
+             T["pair_footer"].format(m1=MARK_NO_INTERP, m2=MARK_CONTAM) + "\n" + T["caveat"],
              ha="left", va="top", color=E.MUTED, fontsize=8.5)
-    return XS._save(fig, "shap_local_pares_contrastivos.png")
+    return XS._save(fig, f"shap_local_pares_contrastivos{T['suffix']}.png")
 
 
 # ---------------------------------------------------------------------------
@@ -485,6 +525,8 @@ def main():
 
     figs = [plot_waterfall(contrib[contrib["caso"] == c.caso]) for c in cases.itertuples()]
     figs.append(plot_contrastive_pairs(contrib))
+    figs += [plot_waterfall(contrib[contrib["caso"] == c.caso], lang="en") for c in cases.itertuples()]
+    figs.append(plot_contrastive_pairs(contrib, lang="en"))
 
     print("\n" + "=" * 78)
     print("TOP-5 LOCAL POR CASO (contribución en log-odds; ° no se interpreta)")
