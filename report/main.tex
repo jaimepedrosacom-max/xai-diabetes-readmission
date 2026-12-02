@@ -1,40 +1,523 @@
-% Esqueleto del informe. El texto lo escribe Jaime; aquí solo hay estructura.
-% Compilar desde report/:  pdflatex main  ->  bibtex main  ->  pdflatex main  (x2)
 \documentclass[11pt,a4paper]{article}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[english]{babel}           % las secciones del enunciado están en inglés
+\usepackage[english]{babel}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage[numbers,sort&compress]{natbib}
+\usepackage{amsmath}
 \usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage{titlesec}
 
-% Las figuras se toman de reports/figures/ (PDF vectoriales cuando existen).
 \graphicspath{{../reports/figures/}}
 
-\title{XAI: reingreso hospitalario a menos de 30 días en pacientes diabéticos}
-\author{Jaime Pedrosa}
-\date{}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{3}
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+
+\titlespacing*{\section}{0pt}{1.6ex plus .5ex minus .2ex}{.8ex}
+\titlespacing*{\paragraph}{0pt}{1.1ex plus .3ex minus .2ex}{.6em}
+
+\title{Reliable explanations before actionable ones:\\
+auditing a 30-day readmission model for diabetic inpatients}
+\author{Jaime Pedrosa Comino}
+\date{\today}
 
 \begin{document}
 \maketitle
 
+\begin{center}
+\url{https://github.com/jaimepedrosacom-max/xai-diabetes-readmission}
+\end{center}
+\vspace{0.3em}
+
+% =====================================================================
 \section{Introduction}
 
+Hospitals face penalties for unplanned readmissions. To reduce them,
+quality managers must allocate limited nursing hours among discharged
+patients who may need a follow-up call. This study addresses the
+underlying prediction task: estimating the likelihood that a patient
+with diabetes will be readmitted within 30 days. The data come from
+the UCI \emph{Diabetes 130-US Hospitals} dataset \cite{uci296}.
+After cleaning, it contains 99,340 encounters, with a readmission
+rate of 11.39\% under the original label.
+
+The aim is not simply to maximise predictive performance. A ranking
+model is useful for this task only if its explanations are reliable
+enough to support decisions. The analysis identifies three main
+findings: the target includes scheduled continuations of treatment;
+standard validation checks do not detect this contamination; and
+correcting the label changes patient prioritisation, with a negative
+effect on those with the least insurance coverage.
+
+% =====================================================================
 \section{Data and Methods}
 
+\paragraph{Design decisions.}
+Almost a quarter of patients have multiple admissions. A random
+row-level split would therefore place some patients in both training
+and test sets: 41.7\% of test rows would belong to patients also
+represented in training. The data were instead split by patient using
+\texttt{StratifiedGroupKFold}. Its effect on PR-AUC is small
+($+0.006$), but it avoids patient overlap.
+
+The value indicating that an HbA1c test was not performed was treated
+as a separate category, since the decision not to order the test may
+itself carry information and is central to the hypothesis in
+\cite{strack2014}. The insurance variable \texttt{payer\_code} was
+retained for auditing, since removing it would not necessarily remove
+information about insurance coverage from the other variables.
+Data were kept at encounter level: reducing them to one encounter
+per patient would lower the positive rate from 11.39\% to 8.98\%
+and exclude the 17.13\% of patients with recurrent admissions.
+
+\paragraph{Models and evaluation.}
+The final LightGBM classifier has 123 trees and is trained on the
+corrected label without \texttt{payer\_code}. Patients are ranked by
+their predicted scores, and the top 5\% are selected for follow-up.
+Accuracy is unsuitable here: a classifier that predicts no
+readmissions for anyone would achieve 90.15\%, slightly above the
+accuracy of both trained models at a 0.5 threshold. Evaluation
+therefore uses ROC-AUC and PR-AUC for ranking, lift at the top of
+the ranking, and the Brier score for calibration.
+
+Logistic regression was trained as a simpler baseline using the
+same split, label and features. Its preprocessing (one-hot encoding,
+grouped diagnosis codes, standardisation and $L_2$ regularisation)
+was fixed before comparison.
+
+\paragraph{Explainability and validation.}
+Global attributions were calculated with TreeSHAP using
+\texttt{tree\_path\_dependent} perturbation \cite{lundberg2020}.
+Additivity and agreement with LightGBM's native contributions were
+checked numerically. Four sanity checks following Adebayo et al.
+\cite{adebayo2018} were performed: label shuffling, corruption of
+SHAP-important variables, synthetic noise probes, and retraining
+across different splits. Only variables outperforming random noise
+across all ten seeds are interpreted; 10 of the 43 variables pass
+this filter. Counterfactuals were generated by exhaustive
+enumeration of a restricted action space and checked against a
+sampling-based method \cite{mothilal2020}.
+
+\paragraph{Preregistration.}
+Criteria that could be influenced by observed results were defined
+before the corresponding analyses. For example, a fairness difference
+is statistically significant after Holm correction \cite{holm1979}
+($p=0.002$), but is only 2.72 percentage points. Since this falls
+below the preregistered 5-point materiality threshold
+\cite{eeoc1978}, it is reported as no finding. One preregistered
+hypothesis was not supported in its main case. The held-out test set
+was used three times, with each use specified in advance.
+
+% =====================================================================
 \section{Results}
 
+\paragraph{Predictive performance.}
+On the test set, the final model achieves ROC-AUC 0.6655, PR-AUC
+0.1890, lift 1.92 and Brier score 0.0855. At the top 5\%, 26.86\%
+of selected patients are readmitted, compared with 9.85\% overall.
+The simple rule based on previous inpatient admissions identifies
+around 14 readmissions per 100 patients, so the model identifies
+almost twice as many for the same number of calls.
+
+The preregistered comparison with logistic regression uses a single
+PR-AUC contrast and a one-percentage-point materiality threshold
+(Table~\ref{tab:lr}). LightGBM's PR-AUC is 0.0062 higher, with a
+95\% patient-level bootstrap interval of $[-0.0008,+0.0130]$.
+The interval includes zero and the difference is below the
+materiality threshold, so there is no clear evidence that either
+model performs better. Both identify 267 patients at the selected
+operating point; this does not establish equivalence, since the
+interval remains wide.
+
+\begin{table}[htbp]
+\centering
+\caption{Test-set comparison (19,867 encounters, 13,951 patients,
+prevalence 9.85\%). Only the paired PR-AUC difference was
+preregistered; other metrics are descriptive.}
+\label{tab:lr}
+\begin{tabular}{lcc}
+\toprule
+ & LightGBM & Logistic regression \\
+\midrule
+ROC-AUC            & 0.6655 & 0.6597 \\
+PR-AUC             & 0.1890 & 0.1827 \\
+Brier score        & 0.0855 & 0.0858 \\
+Precision, top 5\% & 26.86\% & 26.86\% \\
+Lift, top 5\%      & 2.728  & 2.728 \\
+Accuracy ($t=0.5$) & 90.14\% & 90.14\% \\
+\midrule
+\multicolumn{3}{l}{\emph{Always-negative accuracy: 90.15\%}}\\
+\multicolumn{3}{l}{\emph{$\Delta$ PR-AUC: $+0.0062$,
+95\% CI $[-0.0008,+0.0130]$}}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{An attribution that did not make clinical sense.}
+Figure~\ref{fig:shap} shows global SHAP attributions for the initial
+model. The most important variable, \texttt{number\_inpatient}, is
+expected. The second, \texttt{discharge\_disposition\_id}, records
+where the patient goes after discharge. Its high ranking prompted
+an investigation of subsequent encounters.
+
+For patients discharged to rehabilitation, the next admission may
+be a planned continuation of treatment rather than a new admission
+caused by deterioration. The dataset counts both in the same way.
+Among positive cases with a visible next encounter, 19.9\% have a
+V57 diagnosis or are marked as scheduled; for discharge code 22,
+this rises to 68.2\%. The raw readmission rate is 27.76\% for these
+destinations and 9.29\% for patients discharged home (ratio 2.99).
+After excluding identified affected cases, the corresponding
+figures are 15.64\% and 8.12\% (ratio 1.93). These adjusted figures
+are not readmission rates.
+
+The problem is therefore in the \emph{label}, not necessarily the
+predictor: the model learns a pattern present in the data that does
+not always represent an unplanned readmission.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.58\textwidth]{shap_global_bar_en}
+\caption{Global SHAP attributions on the validation set for the
+initial model, before label correction and removal of
+\texttt{payer\_code}. The second-ranked variable is discharge
+destination.}
+\label{fig:shap}
+\end{figure}
+
+\paragraph{Why the sanity checks did not detect contamination.}
+All four sanity checks passed, but none was designed to detect this
+problem. Label shuffling destroys both genuine signal and patterns
+caused by an incorrectly defined target. Likewise, stability across
+folds cannot help when all folds share the same label definition.
+Explanations can therefore remain consistent across splits while
+reflecting the same underlying error. A more suitable check is to
+audit the origin of positive labels for highly attributed variables,
+including whether predictions associated with particular discharge
+destinations correspond to planned next encounters. This provenance
+audit should be part of the validation pipeline.
+
+\paragraph{Correcting the label and its limitations.}
+Removing discharge destination would leave the label error in place
+and hide part of the evidence: 43.6\% of contaminated positive cases
+come from patients discharged home. Excluding all affected patients
+would remove a relevant group from prediction. The chosen approach
+was to correct the label by checking each patient's next encounter
+and no longer counting it as an unplanned readmission when it has a
+V57 diagnosis or is marked as scheduled.
+
+The original train, validation and test split was retained to make
+the before-and-after comparison interpretable. Consequently, the
+split remains stratified according to the original label. The
+correction also has limited coverage: 28.15\% of positive cases
+have no visible subsequent encounter and cannot be checked.
+Missing encounters are more common for discharge codes 5 and 22
+(37.8\% and 36.0\%) than for patients discharged home (27.3\%).
+The identified contamination should therefore be treated as a
+lower bound, not an estimate of its overall prevalence.
+
+The impact is concentrated in patients who are selected by the
+model but not by the simple rule. Group A comprises patients in
+the model's top 10\% with no previous inpatient admission
+($n=440$ in validation); group B comprises top-10\% patients
+with at least one previous admission, who would be flagged by
+both approaches. For the model to add value, group A's precision
+should be comparable to group B's. Yet 69.3\% of group A have
+contaminated discharge destinations, compared with 10.6\% of
+the rest of the population.
+
+Figure~\ref{fig:gap} tracks the precision gap through three steps:
+the original model and label; the same ranking evaluated against
+the corrected label; and a model retrained on that label. In
+validation, the A--B gap changes from $+4.99$ to $-5.51$ points,
+a paired difference of $-10.50$ points (95\% CI
+$[-13.94,-7.13]$). The direction is also consistent in test
+($-4.63$, 95\% CI $[-7.57,-1.65]$), but the gap was already
+slightly negative before correction.
+
+Overall performance is barely affected: cross-validation lift
+is 1.9914 under the original label and 1.9878 under the corrected
+one. The contamination changes the conclusion about which
+additional patients are prioritised, rather than overall ranking
+performance.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{phase4_fig_A_brecha_val_test_en}
+\caption{Precision gap between group A (model-only flags) and
+group B (flagged by both approaches). Positive values favour A.
+The validation gap changes sign when the unchanged ranking is
+evaluated against the corrected label. In test, the gap was
+already negative.}
+\label{fig:gap}
+\end{figure}
+
+\paragraph{Are the explanations faithful?}
+SHAP and permutation importance produce reasonably similar
+rankings for the final model (Spearman correlation 0.673 across
+the ten interpretable variables), with one disagreement under
+the preregistered criterion. However, \texttt{age} and
+\texttt{num\_lab\_procedures} rank seventh and eighth in SHAP
+while their permutation importance is not distinguishable from
+zero. In some repetitions, breaking their association with the
+target even improves PR-AUC.
+
+This does not contradict their passing the noise probes: the
+probes assess whether SHAP attribution exceeds that of artificial
+noise, not whether a variable measurably improves predictive
+performance. A SHAP-based filter therefore cannot independently
+establish predictive relevance.
+
+% =====================================================================
 \section{Actions and Insights}
 
+\paragraph{Model improvement.}
+The final model uses the corrected label and excludes
+\texttt{payer\_code}, following criteria defined before the
+corresponding analyses. Overall metrics before and after label
+correction are not directly comparable because the models predict
+different targets. The same model and ranking can, however, be
+evaluated under both labels: Figure~\ref{fig:gap} shows that the
+apparent advantage of group A over the simple rule disappears
+after correction. The main improvement is therefore a more
+reliable conclusion about whom the model prioritises, not a
+higher performance metric.
+
+Removing \texttt{payer\_code} was also evaluated rather than
+assumed to remove its influence. The ablation reduced robust
+failures while keeping the loss in lift within the predefined
+tolerance. Whether this trade-off is acceptable remains a
+decision for the hospital.
+
+\paragraph{The action the model supports.}
+The supported recommendation is to rank patients at discharge
+and offer follow-up calls to the top 5\%: 994 patients per
+19,867 discharges. The model helps prioritise whom to contact
+first, compared with the rule based on previous inpatient
+admissions.
+
+\paragraph{The action it does not support.}
+The model does not identify an intervention for an individual
+patient. To test whether useful counterfactuals exist, a
+restricted action space $E_0$ was defined: at most two variables
+can change; drug changes are limited to already prescribed
+medications and transitions between \emph{Steady}, \emph{Up}
+and \emph{Down}; and discharge destination can only move towards
+less intensive care. The two codes associated with the label
+problem remain fixed. All combinations within these restrictions
+were enumerated.
+
+The two-change limit is not binding in seven of the eleven cases,
+where it already covers all possible combinations. Relaxing the
+restrictions does not change the result for two of the three
+cases examined in greater detail. Even allowing all 21 drugs
+to be started or stopped, any training-set destination and up
+to three simultaneous changes, no combination crosses the
+threshold. All 29,167 candidates were evaluated. A counterfactual
+appears only when destination can take any value: the minimal
+change is a transfer to a long-stay hospital. This lowers the
+model score but is not evidence of a clinically effective
+intervention.
+
+The nearest neighbour across the decision boundary differs in
+6--9 of the 43 variables, with Gower distances of 0.020--0.103.
+The differences are mainly previous inpatient admissions,
+diagnosis groups, age, laboratory workload and admission type,
+rather than actionable variables. The boundary is relatively
+close, but reaching it requires changes that cannot be directly
+made through a clinical intervention.
+
+The population-level analysis gives the same message. Among
+the 994 flagged patients, 17.30\% have no actionable drug.
+The remaining 82.70\% have at least one movable drug, but none
+of the allowed changes crosses the decision boundary. Thus,
+having a modifiable variable does not mean an effective action
+is available. Within the defined action space, the model can
+help decide \emph{whom} to call, but not \emph{what} to do.
+Answering the latter requires intervention data and subsequent
+outcomes.
+
+\paragraph{Who pays for a readmission.}
+In the US dataset context, the financial consequences of
+readmission differ by insurance coverage. Medicare absorbs
+most costs for its beneficiaries, whereas self-paying and
+uninsured patients may bear a larger share. Patients with
+less coverage may also face barriers to accessing care, making
+the distribution of follow-up calls an important concern.
+
+Among the top 10\% of the validation ranking, self-pay patients
+were flagged at 0.83 times the rate of Medicare patients before
+label correction. After correction, this falls to 0.39
+(Figure~\ref{fig:payer}). Removing the insurance variable does
+not eliminate the difference: uninsured patients remain flagged
+at 0.44 times the Medicare rate. This suggests that information
+related to insurance coverage remains in other variables.
+
+The hospital could monitor the insurance composition of selected
+patients, reserve a minimum share of calls for those with less
+coverage, or leave coverage out of the decision process while
+recognising the resulting distribution. These are policy choices,
+not decisions the model can make. The data describe selection,
+not actual healthcare costs or the effectiveness of follow-up
+interventions.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{phase4_fig_B_payer_code_val_en}
+\caption{Flagging rates by insurance type relative to Medicare
+in the top 10\% of the validation ranking. Self-pay and uninsured
+patients have lower relative rates after label correction;
+removing the insurance variable does not eliminate the
+difference. Results are descriptive, not a formal disparity
+verdict.}
+\label{fig:payer}
+\end{figure}
+
+% =====================================================================
 \section{Discussion}
 
-% Temporal: fuerza la inclusión de todas las entradas de references.bib en la lista de
-% referencias mientras el texto está vacío. Se borra cuando haya citas en el texto.
-\nocite{*}
-\bibliographystyle{plainnat}
-\bibliography{references}
+\paragraph{Stability is not validity.}
+Passing standard sanity checks does not guarantee that explanations
+reflect a clinically valid target. Label provenance must therefore
+be checked independently of explanation stability.
+
+\paragraph{An explainability filter cannot audit itself.}
+The disagreement between SHAP and permutation importance shows
+that attribution magnitude alone cannot establish feature
+relevance. Independent, performance-based checks are necessary.
+
+\paragraph{The correction also requires scrutiny.}
+Admission type, irrelevant in the original model, rises to third
+place after correction. The relabelling rule itself uses the
+admission type of the \emph{next} encounter. Scheduled admissions
+account for 40\% of relabelled positives and predict another
+scheduled encounter about 3.5 times as often as emergency
+admissions. This describes a possible echo of the correction
+rule, not a verdict: a genuine clinical pattern is also possible,
+and this design cannot distinguish between them. Label correction
+is itself a modelling decision that can introduce structure.
+
+\paragraph{Validity and equity pulled in opposite directions.}
+Correcting the label worsened the distribution of attention for
+self-paying and uninsured patients. The preregistered analysis
+was descriptive and did not make disparity verdicts, avoiding
+additional contrasts; the shift is therefore reported without
+claiming statistical significance. The same rule means that an
+apparently significant race-level difference is not treated as
+a finding because it falls below the predefined threshold.
+Removing the sensitive column does not resolve the issue:
+race remains recoverable from the other variables (macro
+one-versus-rest AUC 0.737), and uninsured patients remain
+under-selected after ablation.
+
+\paragraph{If a linear model does as well, why use a black box?}
+Logistic regression is indistinguishable from the boosted model
+and identifies as many true readmissions at the operating point.
+This supports Rudin's argument \cite{rudin2019} that an equally
+accurate interpretable model is preferable for high-stakes
+decisions. Two qualifications matter: this project evaluates
+\emph{post-hoc} explanations, so the tie does not refute that
+exercise; and the central problem lies in the label, not the
+model. An interpretable model would have produced a more legible
+but equally invalid explanation.
+
+\paragraph{Limitations.}
+Only 10 of 43 variables outperform the random noise probe.
+No conclusion can therefore be drawn about the reference paper's
+central hypothesis \cite{strack2014}, since \texttt{A1Cresult}
+does not pass the filter; nor is a direct claim made about race
+or gender. For correlated variables, \texttt{tree\_path\_dependent}
+SHAP distributes credit according to training-data correlations.
+Attributions are therefore shares of credit, not independent
+effects or causal advice.
+
+The preregistered A--B criterion does not replicate significantly
+in test. The baseline comparison does not replicate either:
+the groups were already indistinguishable there, so the advantage
+was absent from the outset. Correction reaches only the 71.85\%
+of positives with a visible subsequent encounter, and visibility
+is lowest where the finding is most relevant.
+
+There are no intervention outcomes, so the fairness analysis
+concerns who is \emph{selected}, not who would \emph{benefit}.
+The case-level counterfactual analysis rests on only three cases
+still flagged by the delivered model; population-level measurements
+therefore provide the stronger basis for generalisation. Effects
+are small and intervals wide in most comparisons. Two
+explainability libraries also rely on NumPy's global random
+state in the code paths used here.
+
+\paragraph{What would come next.}
+The most valuable addition would be outcome data to distinguish
+patients at risk from those who would benefit from intervention.
+Until then, label provenance should be audited before interpreting
+attributions, and attribution methods should be paired with
+performance-based checks: methods from the same family can agree
+and still be wrong.
+
+% =====================================================================
+{\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}
+\setlength{\parskip}{0pt}
+
+\bibitem{uci296}
+J. Clore, K. Cios, J. DeShazo and B. Strack,
+``Diabetes 130-US Hospitals for Years 1999--2008'',
+UCI Machine Learning Repository, 2014. DOI: 10.24432/C5230J.
+
+\bibitem{strack2014}
+B. Strack \textit{et al.},
+``Impact of HbA1c measurement on hospital readmission rates: analysis of
+70,000 clinical database patient records'',
+\textit{BioMed Research International}, vol. 2014, article 781670, 2014.
+
+\bibitem{lundberg2020}
+S. M. Lundberg \textit{et al.},
+``From local explanations to global understanding with explainable AI for
+trees'',
+\textit{Nature Machine Intelligence}, vol. 2, no. 1, pp. 56--67, 2020.
+
+\bibitem{mothilal2020}
+R. K. Mothilal, A. Sharma and C. Tan,
+``Explaining machine learning classifiers through diverse counterfactual
+explanations'',
+in \textit{Proc. ACM FAT*}, pp. 607--617, 2020.
+
+\bibitem{adebayo2018}
+J. Adebayo, J. Gilmer, J. Muelly, I. Goodfellow, M. Hardt and B. Kim,
+``Sanity checks for saliency maps'',
+in \textit{Advances in Neural Information Processing Systems 31}, 2018.
+
+\bibitem{holm1979}
+S. Holm,
+``A simple sequentially rejective multiple test procedure'',
+\textit{Scandinavian Journal of Statistics}, vol. 6, no. 2, pp. 65--70, 1979.
+
+\bibitem{eeoc1978}
+Equal Employment Opportunity Commission,
+``Uniform Guidelines on Employee Selection Procedures'',
+29 C.F.R. Part 1607, 1978.
+
+\bibitem{rudin2019}
+C. Rudin,
+``Stop explaining black box machine learning models for high stakes decisions
+and use interpretable models instead'',
+\textit{Nature Machine Intelligence}, vol. 1, no. 5, pp. 206--215, 2019.
+
+\end{thebibliography}
+}
 
 \end{document}
